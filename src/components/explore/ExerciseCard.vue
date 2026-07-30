@@ -26,10 +26,6 @@ const imageFailed = ref(false)
 let previewTimer: ReturnType<typeof setTimeout> | undefined
 
 const displayName = computed(() => localizedName(props.exercise, locale.value))
-const secondaryName = computed(() => {
-  const secondary = locale.value === 'zh-CN' ? props.exercise.name.en : props.exercise.name.zh
-  return secondary === displayName.value ? '' : secondary
-})
 const source = computed(() =>
   useAssetUrl(previewing.value && !previewFailed.value ? props.exercise.gif : props.exercise.image),
 )
@@ -87,8 +83,10 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
         <span aria-hidden="true">XP</span>
         <small>{{ t('explore.imageFailed') }}</small>
       </div>
-      <span v-if="previewing" class="exercise-card__preview">GIF PREVIEW</span>
-      <span v-if="!compact" class="exercise-card__id">NO. {{ exercise.id }}</span>
+      <span v-if="previewing" class="exercise-card__preview">{{ t('explore.gifPreview') }}</span>
+      <span v-if="!compact" class="exercise-card__id">{{
+        t('explore.exerciseNumber', { id: exercise.id })
+      }}</span>
     </div>
     <div class="exercise-card__content">
       <div class="exercise-card__labels">
@@ -97,7 +95,6 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
         <span>{{ fieldLabel(exercise.equipment, locale) }}</span>
       </div>
       <h2 :title="displayName">{{ displayName }}</h2>
-      <p v-if="secondaryName">{{ secondaryName }}</p>
       <span class="exercise-card__arrow" aria-hidden="true">↗</span>
     </div>
   </RouterLink>
@@ -235,15 +232,6 @@ h2 {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-p {
-  margin: 0;
-  overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .exercise-card__arrow {
   position: absolute;
   right: 24px;
@@ -269,9 +257,6 @@ p {
   min-height: 2.5em;
   margin: 15px 28px 0 0;
   font-size: 16px;
-}
-.exercise-card--compact p {
-  display: none;
 }
 .exercise-card--compact .exercise-card__arrow {
   top: 52px;

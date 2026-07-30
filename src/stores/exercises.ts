@@ -96,14 +96,6 @@ export const useExercisesStore = defineStore('exercises', () => {
       : exercise.name.en || exercise.name.zh
   }
 
-  function secondaryName(exercise: ExerciseIndexItem, locale: Locale = app.locale) {
-    return locale === 'zh-CN'
-      ? exercise.name.en || exercise.name.zh
-      : exercise.name.zh !== exercise.name.en
-        ? exercise.name.zh
-        : ''
-  }
-
   function steps(detail: ExerciseDetail, locale: Locale = app.locale) {
     const key = locale === 'zh-CN' ? 'zh' : 'en'
     return detail.instructionSteps[key]?.length
@@ -124,7 +116,6 @@ export const useExercisesStore = defineStore('exercises', () => {
     loadById,
     byId,
     name,
-    secondaryName,
     steps,
   }
 })

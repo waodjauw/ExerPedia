@@ -34,12 +34,12 @@ function selectPart(key: string) {
       <div class="body-map__orbit body-map__orbit--outer" aria-hidden="true"></div>
       <div class="body-map__orbit body-map__orbit--inner" aria-hidden="true"></div>
       <div class="body-map__axis" aria-hidden="true"><span></span></div>
-      <span class="body-map__caption body-map__caption--top" aria-hidden="true"
-        >3D MESH / INTERACTIVE</span
-      >
-      <span class="body-map__caption body-map__caption--bottom" aria-hidden="true"
-        >DRAG / ROTATE / SELECT</span
-      >
+      <span class="body-map__caption body-map__caption--top" aria-hidden="true">{{
+        t('body3d.meshCaption')
+      }}</span>
+      <span class="body-map__caption body-map__caption--bottom" aria-hidden="true">{{
+        t('body3d.controlsCaption')
+      }}</span>
       <Suspense>
         <BodyModel3D :active="active" @hover="active = $event" @select="selectPart" />
         <template #fallback>

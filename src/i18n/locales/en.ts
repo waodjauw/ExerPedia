@@ -36,6 +36,8 @@ export default {
     failed: 'The 3D model is unavailable on this device. Use the body-part list to continue.',
     hint: 'Drag to rotate · Select a body part',
     resetView: 'Reset 3D body view',
+    meshCaption: '3D mesh / interactive',
+    controlsCaption: 'Drag / rotate / select',
   },
   home: {
     eyebrow: 'Full movement library',
@@ -46,6 +48,7 @@ export default {
     libraryMeta: '{count} exercises · full library',
     cardio: 'Cardio',
     scroll: 'Scroll to explore',
+    visualMeta: 'Body / motion / index',
     bodyEyebrow: 'Explore by body part',
     bodyTitle: 'Start with the body. Learn the movement.',
     bodyIntro: 'Choose an area to train and jump straight to its essential exercises.',
@@ -69,6 +72,7 @@ export default {
       },
     ],
     closing: '{count} exercises. Explore every possibility.',
+    closingEyebrow: 'Explore Every Move.',
   },
   explore: {
     eyebrow: 'Movement library · V2',
@@ -102,6 +106,8 @@ export default {
     loadMoreFailed: 'Loading failed. Please retry.',
     allLoaded: 'All exercises are shown',
     view: 'View exercise details',
+    gifPreview: 'GIF preview',
+    exerciseNumber: 'No. {id}',
   },
   pagination: {
     label: 'Exercise pagination',
@@ -132,6 +138,8 @@ export default {
     relatedExercises: 'Related exercises',
     relatedCount: 'Up to {count}',
     notFoundEyebrow: 'Exercise not found',
+    exerciseNumber: 'Exercise / {id}',
+    relatedEyebrow: 'Related exercises',
   },
   notFound: {
     title: 'That move is not here.',

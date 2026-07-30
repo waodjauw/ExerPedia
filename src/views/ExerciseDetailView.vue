@@ -23,9 +23,6 @@ const state = ref<'loading' | 'success' | 'error' | 'missing'>('loading')
 
 const exercise = computed(() => exercises.byId(String(route.params.id)))
 const displayName = computed(() => (exercise.value ? exercises.name(exercise.value) : ''))
-const secondaryName = computed(() =>
-  exercise.value ? exercises.secondaryName(exercise.value) : '',
-)
 const steps = computed(() => (detail.value ? exercises.steps(detail.value) : []))
 const related = computed(() =>
   exercise.value ? getRelatedExercises(exercise.value, exercises.all, locale.value) : [],
@@ -90,9 +87,10 @@ watch([displayName, locale], updateDetailTitle, { flush: 'post' })
         <ExerciseMedia :exercise="exercise" :detail="detail" :name="displayName" />
 
         <div class="detail-summary">
-          <div class="detail-summary__index">EXERCISE / {{ exercise.id }}</div>
+          <div class="detail-summary__index">
+            {{ t('detail.exerciseNumber', { id: exercise.id }) }}
+          </div>
           <h1>{{ displayName }}</h1>
-          <p class="detail-summary__secondary">{{ secondaryName }}</p>
           <div class="detail-tags">
             <span>{{ fieldLabel(exercise.bodyPart, locale) }}</span>
             <span>{{ fieldLabel(exercise.equipment, locale) }}</span>
@@ -168,7 +166,7 @@ watch([displayName, locale], updateDetailTitle, { flush: 'post' })
       aria-labelledby="related-title"
     >
       <div class="related-section__heading">
-        <p class="eyebrow">RELATED EXERCISES</p>
+        <p class="eyebrow">{{ t('detail.relatedEyebrow') }}</p>
         <h2 id="related-title">{{ t('detail.relatedExercises') }}</h2>
         <span>{{ t('detail.relatedCount', { count: related.length }) }}</span>
       </div>
@@ -307,13 +305,6 @@ watch([displayName, locale], updateDetailTitle, { flush: 'post' })
   font-weight: 520;
   line-height: 1.02;
   letter-spacing: -0.06em;
-}
-.detail-summary__secondary {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 16px;
-  line-height: 1.5;
-  text-transform: capitalize;
 }
 .detail-tags {
   display: flex;

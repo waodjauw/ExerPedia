@@ -108,7 +108,7 @@ onBeforeUnmount(() => context?.revert())
             <div class="hero-visual__monogram">XP</div>
             <div class="hero-visual__axis"></div>
           </div>
-          <span class="hero-visual__meta hero-visual__meta--top">BODY / MOTION / INDEX</span>
+          <span class="hero-visual__meta hero-visual__meta--top">{{ t('home.visualMeta') }}</span>
           <span class="hero-visual__meta hero-visual__meta--bottom">{{
             t('home.libraryMeta', { count: formattedTotal })
           }}</span>
@@ -147,7 +147,7 @@ onBeforeUnmount(() => context?.revert())
     <section class="closing-section">
       <div class="closing-section__glow" aria-hidden="true"></div>
       <div class="container closing-section__inner" data-reveal>
-        <p class="eyebrow">Explore Every Move.</p>
+        <p class="eyebrow">{{ t('home.closingEyebrow') }}</p>
         <h2>{{ t('home.closing', { count: formattedTotal }) }}</h2>
         <RouterLink class="button" to="/explore"
           >{{ t('common.exploreExercises') }} <span aria-hidden="true">→</span></RouterLink

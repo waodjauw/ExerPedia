@@ -36,6 +36,8 @@ export default {
     failed: '当前设备无法加载三维模型，请使用部位列表继续探索。',
     hint: '拖拽旋转 · 点击部位',
     resetView: '重置三维人体视角',
+    meshCaption: '三维网格 / 可交互',
+    controlsCaption: '拖拽 / 旋转 / 选择',
   },
   home: {
     eyebrow: '全量健身动作资料库',
@@ -46,6 +48,7 @@ export default {
     libraryMeta: '{count} 个动作 · 全量开放',
     cardio: '有氧运动',
     scroll: '向下探索',
+    visualMeta: '身体 / 动作 / 索引',
     bodyEyebrow: '按身体部位探索',
     bodyTitle: '从身体开始，认识动作。',
     bodyIntro: '选择想训练的区域，我们会带你直达对应的常见动作。',
@@ -61,6 +64,7 @@ export default {
       { number: '03', title: '无需注册', text: '不用问卷，不用计划，打开就能自由浏览。' },
     ],
     closing: '{count} 个动作，自由探索每一种可能。',
+    closingEyebrow: '探索每一个动作。',
   },
   explore: {
     eyebrow: '动作资料库 · V2',
@@ -94,6 +98,8 @@ export default {
     loadMoreFailed: '加载失败，请重试',
     allLoaded: '已显示全部动作',
     view: '查看动作详情',
+    gifPreview: '动态预览',
+    exerciseNumber: '编号 {id}',
   },
   pagination: {
     label: '动作分页',
@@ -124,10 +130,12 @@ export default {
     relatedExercises: '相关动作',
     relatedCount: '最多 {count} 个',
     notFoundEyebrow: '动作不存在',
+    exerciseNumber: '动作 / {id}',
+    relatedEyebrow: '相关动作',
   },
   notFound: {
     title: '这个动作暂时不在这里。',
     text: '页面可能已移动，或你访问的动作编号不存在。',
   },
-  footer: { tagline: 'Explore Every Move.', rights: '健身动作百科 · 无需注册，自由探索' },
+  footer: { tagline: '探索每一个动作。', rights: '健身动作百科 · 无需注册，自由探索' },
 }
