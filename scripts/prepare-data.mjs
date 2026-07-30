@@ -50,6 +50,11 @@ const [records, taxonomy, chineseNames] = await Promise.all([
 ])
 
 if (!Array.isArray(records) || !records.length) throw new Error('Source exercise data is empty')
+if (Object.keys(chineseNames).length !== records.length) {
+  throw new Error(
+    `Chinese name count mismatch: ${Object.keys(chineseNames).length} / ${records.length}`,
+  )
+}
 
 const validBodyParts = new Set(taxonomy.bodyOrder)
 const translatedEquipment = new Set(Object.keys(taxonomy.equipmentZh))
@@ -72,6 +77,7 @@ for (const sourceRecord of records) {
   ids.add(id)
 
   const englishName = normalizeImportedText(String(sourceRecord.name ?? ''))
+  const chineseName = normalizeImportedText(String(chineseNames[id] ?? ''))
   const bodyPart = String(sourceRecord.body_part ?? '')
   const equipment = String(sourceRecord.equipment ?? '')
   const target = String(sourceRecord.target ?? '')
@@ -79,6 +85,13 @@ for (const sourceRecord of records) {
   const chineseSteps = sourceRecord.instruction_steps?.zh
 
   assertText(englishName, `Exercise ${id} English name`)
+  assertText(chineseName, `Exercise ${id} Chinese name`)
+  if (
+    chineseName.toLowerCase() === englishName.toLowerCase() ||
+    !/[\u3400-\u9fff]/.test(chineseName)
+  ) {
+    throw new Error(`Exercise ${id} Chinese name is untranslated: ${chineseName}`)
+  }
   assertText(sourceRecord.instructions?.en, `Exercise ${id} English instructions`)
   assertText(sourceRecord.instructions?.zh, `Exercise ${id} Chinese instructions`)
   if (!Array.isArray(englishSteps) || !englishSteps.length) {
@@ -105,8 +118,6 @@ for (const sourceRecord of records) {
   const image = `/assets/exercises/images/${imageName}`
   const gif = `/assets/exercises/gifs/${gifName}`
   const shard = shardName(bodyPart)
-  const chineseName = normalizeImportedText(String(chineseNames[id] ?? englishName))
-
   bodyCounts.set(bodyPart, (bodyCounts.get(bodyPart) ?? 0) + 1)
   equipmentCounts.set(equipment, (equipmentCounts.get(equipment) ?? 0) + 1)
 

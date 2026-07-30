@@ -33,6 +33,12 @@ for (const item of payload.items) {
   if (!item.id || ids.has(item.id)) throw new Error(`Invalid or duplicate ID: ${item.id}`)
   ids.add(item.id)
   if (!item.name?.en || !item.name?.zh) throw new Error(`Exercise ${item.id} has no bilingual name`)
+  if (
+    item.name.en.trim().toLowerCase() === item.name.zh.trim().toLowerCase() ||
+    !/[\u3400-\u9fff]/.test(item.name.zh)
+  ) {
+    throw new Error(`Exercise ${item.id} has an untranslated Chinese name`)
+  }
   if (!item.bodyPart || !item.equipment || !item.shard) {
     throw new Error(`Exercise ${item.id} has incomplete index fields`)
   }

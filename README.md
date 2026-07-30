@@ -41,6 +41,16 @@ pnpm preview
 pnpm prepare:data
 ```
 
+动作名称已提供 1,324 条完整中文映射。维护时先在
+`src/data/exercise-names.curated.zh.json` 增补人工术语，再运行：
+
+```bash
+pnpm translate:names
+pnpm prepare:data
+```
+
+名称生成脚本只用于维护，不参与线上构建；构建校验会阻止英文回退名称进入产物。
+
 完整质量检查：
 
 ```bash

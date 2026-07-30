@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "translate:names": "node scripts/translate-exercise-names.mjs",
     "prepare:data": "node scripts/prepare-data.mjs",
     "validate:data": "node scripts/validate-generated-data.mjs",
     "test": "node --test scripts/catalog.test.mjs",

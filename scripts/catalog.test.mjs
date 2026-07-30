@@ -45,11 +45,26 @@ test('generated catalog exposes the complete V2 data contract', () => {
   assert.equal(payload.meta.equipment.length, 28)
 })
 
+test('every exercise exposes a real Chinese name instead of an English fallback', () => {
+  assert.ok(
+    payload.items.every(
+      (item) =>
+        /[\u3400-\u9fff]/.test(item.name.zh) &&
+        item.name.zh.trim().toLowerCase() !== item.name.en.trim().toLowerCase(),
+    ),
+  )
+})
+
 test('search ranking is exact, prefix, contains, then no match', () => {
   assert.equal(matchRank('barbell bench press', 'barbell bench press'), 0)
   assert.equal(matchRank('barbell bench press', 'barbell'), 1)
   assert.equal(matchRank('barbell bench press', 'bench'), 2)
   assert.equal(matchRank('barbell bench press', 'squat'), 3)
+})
+
+test('Chinese exercise names participate in search', () => {
+  const result = payload.items.find((item) => matchRank(item.name.zh, '杠铃卧推') === 0)
+  assert.equal(result?.id, '0025')
 })
 
 test('combined body, equipment, and keyword filters intersect', () => {
