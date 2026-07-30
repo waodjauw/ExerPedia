@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import ExerciseMedia from '@/components/exercise/ExerciseMedia.vue'
 import ExerciseCard from '@/components/explore/ExerciseCard.vue'
@@ -57,6 +57,10 @@ watch(
   { immediate: true },
 )
 watch([displayName, locale], updateDetailTitle, { flush: 'post' })
+
+onBeforeRouteLeave((to) => {
+  if (to.name !== 'explore' && to.name !== 'exercise-detail') explore.cancelRestore()
+})
 </script>
 
 <template>

@@ -100,7 +100,7 @@ const glossary = new Map(
     roller: '泡沫轴',
     rope: '战绳',
     tire: '轮胎',
-    bosu: '波速球',
+    bosu: 'BOSU 球',
     hammer: '锤式',
     landmine: '地雷架',
     burpee: '波比跳',
@@ -184,7 +184,7 @@ const prefixGlossary = new Map(
     rope: '战绳',
     sled: '雪橇',
     tire: '轮胎',
-    bosu: '波速球',
+    bosu: 'BOSU 球',
     hammer: '锤式',
   }).sort(([left], [right]) => right.length - left.length),
 )

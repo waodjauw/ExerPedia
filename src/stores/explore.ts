@@ -98,6 +98,15 @@ export const useExploreStore = defineStore('explore', () => {
     restorePending.value = false
   }
 
+  function canRestore(path: string) {
+    return restorePending.value && returnLocation.value === path
+  }
+
+  function cancelRestore() {
+    restorePending.value = false
+    scrollY.value = 0
+  }
+
   return {
     query,
     selectedBodyPart,
@@ -117,5 +126,7 @@ export const useExploreStore = defineStore('explore', () => {
     hydrate,
     saveSnapshot,
     finishRestore,
+    canRestore,
+    cancelRestore,
   }
 })

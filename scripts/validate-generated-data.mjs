@@ -6,14 +6,27 @@ import { gzipSync } from 'node:zlib'
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const publicRoot = resolve(projectRoot, 'public')
 const indexPath = resolve(publicRoot, 'data', 'exercises-index.json')
+const curatedNamesPath = resolve(projectRoot, 'src', 'data', 'exercise-names.curated.zh.json')
+const duplicateReviewsPath = resolve(
+  projectRoot,
+  'src',
+  'data',
+  'exercise-name-duplicates.reviewed.json',
+)
 const suspiciousEncodingPattern = /�|в°|Ã|Â|â|ð/
+const rejectedNamePattern =
+  /球球|拉拉|推推|带带|卧卧|娘娘腔|拉拉笼|双杠杠杆|不可能的|划列|叛逆划船|单臂抽筋|保持清醒|海盗晚餐|这个体操动作叫做|挂起身|干净地俯冲/
 
 async function assertFile(path, label) {
   const info = await stat(path).catch(() => null)
   if (!info?.isFile()) throw new Error(`${label} is missing: ${path}`)
 }
 
-const indexSource = await readFile(indexPath, 'utf8')
+const [indexSource, curatedNames, duplicateReviews] = await Promise.all([
+  readFile(indexPath, 'utf8'),
+  readFile(curatedNamesPath, 'utf8').then(JSON.parse),
+  readFile(duplicateReviewsPath, 'utf8').then(JSON.parse),
+])
 if (suspiciousEncodingPattern.test(indexSource)) {
   throw new Error('Exercise index contains suspicious encoding artifacts')
 }
@@ -28,6 +41,8 @@ const ids = new Set()
 const bodyCounts = new Map()
 const equipmentCounts = new Map()
 const detailsById = new Map()
+const namesById = new Map()
+const duplicateNames = new Map()
 
 for (const item of payload.items) {
   if (!item.id || ids.has(item.id)) throw new Error(`Invalid or duplicate ID: ${item.id}`)
@@ -39,11 +54,64 @@ for (const item of payload.items) {
   ) {
     throw new Error(`Exercise ${item.id} has an untranslated Chinese name`)
   }
+  if (rejectedNamePattern.test(item.name.zh)) {
+    throw new Error(`Exercise ${item.id} has a rejected Chinese name pattern: ${item.name.zh}`)
+  }
+  if (/bosu ball/i.test(item.name.en) && !item.name.zh.includes('BOSU 球')) {
+    throw new Error(`Exercise ${item.id} does not use the standard BOSU 球 term`)
+  }
+  if (/sissy squat/i.test(item.name.en) && !item.name.zh.includes('西斯深蹲')) {
+    throw new Error(`Exercise ${item.id} does not use the standard 西斯深蹲 term`)
+  }
   if (!item.bodyPart || !item.equipment || !item.shard) {
     throw new Error(`Exercise ${item.id} has incomplete index fields`)
   }
+  namesById.set(item.id, item.name.zh)
+  const sameNameIds = duplicateNames.get(item.name.zh) ?? []
+  sameNameIds.push(item.id)
+  duplicateNames.set(item.name.zh, sameNameIds)
   bodyCounts.set(item.bodyPart, (bodyCounts.get(item.bodyPart) ?? 0) + 1)
   equipmentCounts.set(item.equipment, (equipmentCounts.get(item.equipment) ?? 0) + 1)
+}
+
+for (const [id, expectedName] of Object.entries(curatedNames)) {
+  if (namesById.get(id) !== expectedName) {
+    throw new Error(`Curated Chinese name was not preserved for ${id}: ${namesById.get(id)}`)
+  }
+}
+
+function idsKey(ids) {
+  return [...ids].sort().join(',')
+}
+
+const confirmedDuplicates = new Map(
+  duplicateReviews.confirmed.map((review) => [idsKey(review.ids), review]),
+)
+const actualDuplicates = [...duplicateNames.entries()].filter(
+  ([, idsForName]) => idsForName.length > 1,
+)
+
+for (const [name, idsForName] of actualDuplicates) {
+  const review = confirmedDuplicates.get(idsKey(idsForName))
+  if (!review || review.name !== name || !review.reason?.trim()) {
+    throw new Error(`Unreviewed duplicate Chinese name: ${name} (${idsForName.join(', ')})`)
+  }
+}
+for (const review of duplicateReviews.confirmed) {
+  const actualIds = duplicateNames.get(review.name) ?? []
+  if (idsKey(actualIds) !== idsKey(review.ids)) {
+    throw new Error(`Stale duplicate-name review: ${review.name}`)
+  }
+}
+for (const review of duplicateReviews.resolved) {
+  const actualNames = review.ids.map((id) => namesById.get(id))
+  if (
+    actualNames.some((name, index) => name !== review.names[index]) ||
+    new Set(actualNames).size !== actualNames.length ||
+    !review.reason?.trim()
+  ) {
+    throw new Error(`Resolved duplicate-name review regressed: ${review.ids.join(', ')}`)
+  }
 }
 
 const shardNames = [...new Set(payload.items.map((item) => item.shard))]
@@ -112,6 +180,7 @@ console.log(
       index: { bytes: Buffer.byteLength(indexSource), gzip: indexGzip },
       detailShards: shardReports,
       mediaFiles: mediaChecks.length,
+      reviewedDuplicateGroups: actualDuplicates.length,
     },
     null,
     2,

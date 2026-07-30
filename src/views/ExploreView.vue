@@ -26,13 +26,17 @@ const { status, meta, equipment, all } = storeToRefs(exercises)
 const isMobile = useMediaQuery('(max-width: 767px)')
 const searchInput = ref(query.value)
 const equipmentSheetOpen = ref(false)
+const exploreView = ref<HTMLElement | null>(null)
 const resultsStart = ref<HTMLElement | null>(null)
 const loadSentinel = ref<HTMLElement | null>(null)
 const isAppending = ref(false)
 const appendError = ref(false)
 const routeHydrating = ref(false)
 const routeWriting = ref(false)
+const restoringScroll = ref(explore.canRestore(route.fullPath))
 let intersectionObserver: IntersectionObserver | undefined
+let restoreFrame: number | undefined
+let autoLoadDeferred = false
 
 const filtered = computed(() =>
   filterAndSortExercises(
@@ -217,7 +221,7 @@ function retryAppend() {
 
 function observeSentinel() {
   intersectionObserver?.disconnect()
-  if (!loadSentinel.value) return
+  if (!loadSentinel.value || restoringScroll.value || autoLoadDeferred) return
   intersectionObserver = new IntersectionObserver(
     ([entry]) => {
       if (entry?.isIntersecting) void appendMore()
@@ -227,19 +231,86 @@ function observeSentinel() {
   intersectionObserver.observe(loadSentinel.value)
 }
 
+function removeAutoLoadResumeListeners() {
+  window.removeEventListener('wheel', resumeAutoLoad)
+  window.removeEventListener('touchmove', resumeAutoLoad)
+  window.removeEventListener('keydown', resumeAutoLoadFromKeyboard)
+}
+
+function resumeAutoLoad() {
+  if (!autoLoadDeferred) return
+  autoLoadDeferred = false
+  removeAutoLoadResumeListeners()
+  observeSentinel()
+}
+
+function resumeAutoLoadFromKeyboard(event: KeyboardEvent) {
+  if (!['ArrowDown', 'End', 'PageDown', ' '].includes(event.key)) return
+  resumeAutoLoad()
+}
+
+function deferAutoLoadUntilUserScroll() {
+  autoLoadDeferred = true
+  window.addEventListener('wheel', resumeAutoLoad, { passive: true })
+  window.addEventListener('touchmove', resumeAutoLoad, { passive: true })
+  window.addEventListener('keydown', resumeAutoLoadFromKeyboard)
+}
+
 function saveExploreState() {
   explore.saveSnapshot(route.fullPath, locale.value)
 }
 
-async function restoreScroll() {
-  if (!explore.restorePending) return
-  await nextTick()
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: explore.scrollY, behavior: 'auto' })
-      explore.finishRestore()
-    })
+function nextAnimationFrame() {
+  return new Promise<void>((resolve) => {
+    restoreFrame = requestAnimationFrame(() => resolve())
   })
+}
+
+function maxScrollTop() {
+  const scrollingElement = document.scrollingElement
+  if (!scrollingElement) return 0
+  return Math.max(0, scrollingElement.scrollHeight - scrollingElement.clientHeight)
+}
+
+async function waitForPageTransition() {
+  await nextAnimationFrame()
+  const animations = exploreView.value?.getAnimations() ?? []
+  await Promise.allSettled(animations.map((animation) => animation.finished))
+}
+
+async function restoreScroll() {
+  if (!explore.canRestore(route.fullPath)) {
+    restoringScroll.value = false
+    return
+  }
+  const savedScrollY = explore.scrollY
+  await nextTick()
+  await waitForPageTransition()
+  await document.fonts?.ready
+  await nextTick()
+  await nextAnimationFrame()
+  if (!explore.canRestore(route.fullPath)) {
+    restoringScroll.value = false
+    return
+  }
+
+  const target = Math.min(savedScrollY, maxScrollTop())
+  const scrollingElement = document.scrollingElement as HTMLElement | null
+  const previousScrollBehavior = scrollingElement?.style.scrollBehavior ?? ''
+  if (scrollingElement) scrollingElement.style.scrollBehavior = 'auto'
+  try {
+    window.scrollTo({ top: target, behavior: 'auto' })
+    await nextAnimationFrame()
+    if (Math.abs(window.scrollY - target) > 2) {
+      window.scrollTo({ top: target, behavior: 'auto' })
+      await nextAnimationFrame()
+    }
+  } finally {
+    if (scrollingElement) scrollingElement.style.scrollBehavior = previousScrollBehavior
+  }
+  explore.finishRestore()
+  restoringScroll.value = false
+  deferAutoLoadUntilUserScroll()
 }
 
 watch(searchInput, (value) => commitSearch(value))
@@ -265,7 +336,7 @@ watch(totalPages, (total) => {
 watch([filtered, isMobile], async () => {
   appendError.value = false
   await nextTick()
-  observeSentinel()
+  if (!restoringScroll.value && !autoLoadDeferred) observeSentinel()
 })
 
 onBeforeRouteLeave((to) => {
@@ -274,21 +345,35 @@ onBeforeRouteLeave((to) => {
 
 onMounted(async () => {
   try {
+    if (explore.restorePending && !explore.canRestore(route.fullPath)) {
+      explore.cancelRestore()
+      restoringScroll.value = false
+    }
     await exercises.loadIndex()
     await hydrateFromRoute()
     await nextTick()
-    observeSentinel()
+    const restoringCurrentRoute = explore.canRestore(route.fullPath)
     await restoreScroll()
+    if (!restoringCurrentRoute) observeSentinel()
   } catch {
     // The store exposes the translated retry state.
   }
 })
 
-onBeforeUnmount(() => intersectionObserver?.disconnect())
+onBeforeUnmount(() => {
+  intersectionObserver?.disconnect()
+  removeAutoLoadResumeListeners()
+  if (restoreFrame !== undefined) cancelAnimationFrame(restoreFrame)
+})
 </script>
 
 <template>
-  <div class="explore-view">
+  <div
+    ref="exploreView"
+    class="explore-view"
+    :class="{ 'explore-view--restoring': restoringScroll }"
+    :aria-busy="restoringScroll"
+  >
     <header class="explore-hero">
       <div class="container explore-hero__inner">
         <div>
@@ -528,6 +613,9 @@ onBeforeUnmount(() => intersectionObserver?.disconnect())
   min-height: 100vh;
   padding-bottom: 140px;
   background: linear-gradient(180deg, var(--color-bg-secondary), var(--color-bg) 50%);
+}
+.explore-view--restoring {
+  visibility: hidden;
 }
 .explore-hero {
   padding: 176px 0 72px;
