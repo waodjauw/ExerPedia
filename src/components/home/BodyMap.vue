@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { defineAsyncComponent, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { fieldLabel } from '@/data/field-labels'
 
 const emit = defineEmits<{ select: [bodyPart: string] }>()
 const app = useAppStore()
+const { t } = useI18n()
 const active = ref<string | null>(null)
 const BodyModel3D = defineAsyncComponent(() => import('./BodyModel3D.vue'))
 
@@ -17,7 +19,7 @@ function selectPart(key: string) {
 
 <template>
   <div class="body-explorer">
-    <div class="body-map" aria-label="三维人体部位交互图">
+    <div class="body-map" :aria-label="t('body3d.mapLabel')">
       <div class="body-map__halo" aria-hidden="true"></div>
       <div class="body-map__orbit body-map__orbit--outer" aria-hidden="true"></div>
       <div class="body-map__orbit body-map__orbit--inner" aria-hidden="true"></div>
@@ -31,12 +33,12 @@ function selectPart(key: string) {
       <Suspense>
         <BodyModel3D :active="active" @hover="active = $event" @select="selectPart" />
         <template #fallback>
-          <div class="body-map__boot" aria-live="polite">INITIALIZING 3D BODY</div>
+          <div class="body-map__boot" aria-live="polite">{{ t('body3d.loading') }}</div>
         </template>
       </Suspense>
     </div>
 
-    <div class="body-part-list" aria-label="按身体部位选择">
+    <div class="body-part-list" :aria-label="t('body3d.partListLabel')">
       <button
         v-for="(part, index) in parts"
         :key="part"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { useReducedMotion } from '@/composables/useReducedMotion'
@@ -15,6 +16,7 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 const loading = ref(true)
 const failed = ref(false)
 const reducedMotion = useReducedMotion()
+const { t } = useI18n()
 
 let renderer: THREE.WebGLRenderer | undefined
 let scene: THREE.Scene | undefined
@@ -452,23 +454,25 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="container" class="model-3d" :class="{ 'model-3d--loading': loading }">
-    <canvas
-      ref="canvas"
-      aria-label="可拖拽旋转的三维人体模型；请选择右侧文字列表以使用键盘导航"
-    ></canvas>
+    <canvas ref="canvas" :aria-label="t('body3d.modelLabel')"></canvas>
     <div v-if="loading" class="model-3d__loading" aria-live="polite">
       <span></span>
-      <small>BUILDING 3D BODY</small>
+      <small>{{ t('body3d.loading') }}</small>
     </div>
     <div v-if="failed" class="model-3d__fallback" role="status">
       <strong>3D</strong>
-      <span>当前设备无法加载三维模型，请使用部位列表继续探索。</span>
+      <span>{{ t('body3d.failed') }}</span>
     </div>
     <div class="model-3d__hint" aria-hidden="true">
       <svg viewBox="0 0 24 24"><path d="M8 7 4 11l4 4M16 7l4 4-4 4M4 11h16" /></svg>
-      拖拽旋转 · 点击部位
+      {{ t('body3d.hint') }}
     </div>
-    <button class="model-3d__reset" type="button" aria-label="重置三维人体视角" @click="resetView">
+    <button
+      class="model-3d__reset"
+      type="button"
+      :aria-label="t('body3d.resetView')"
+      @click="resetView"
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 5.7M4 5v6h6" /></svg>
     </button>
   </div>

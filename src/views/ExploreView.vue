@@ -81,7 +81,12 @@ onMounted(async () => {
             :placeholder="t('explore.searchPlaceholder')"
             autocomplete="off"
           />
-          <button v-if="query" type="button" :aria-label="t('common.clear')" @click="query = ''">
+          <button
+            v-if="query"
+            type="button"
+            :aria-label="t('common.clearSearch')"
+            @click="query = ''"
+          >
             ×
           </button>
         </label>

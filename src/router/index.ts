@@ -1,4 +1,12 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, type RouteLocationNormalizedLoaded } from 'vue-router'
+import { i18n } from '@/i18n'
+
+const titleKeys: Record<string, string> = {
+  home: 'meta.home',
+  explore: 'meta.explore',
+  'exercise-detail': 'meta.detail',
+  'not-found': 'meta.notFound',
+}
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -23,9 +31,13 @@ const router = createRouter({
   },
 })
 
-router.afterEach((to) => {
-  const suffix = to.name === 'home' ? '探索每一个动作' : '健身动作百科'
-  document.title = `ExerPedia — ${suffix}`
-})
+export function updateDocumentTitle(
+  route: RouteLocationNormalizedLoaded = router.currentRoute.value,
+) {
+  const key = titleKeys[String(route.name)] ?? 'meta.notFound'
+  document.title = `ExerPedia — ${i18n.global.t(key)}`
+}
+
+router.afterEach(updateDocumentTitle)
 
 export default router

@@ -5,6 +5,17 @@ import { fileURLToPath } from 'node:url'
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sourceRoot = resolve(projectRoot, '..', 'exercises-dataset')
 
+const mojibakeReplacements = new Map([['в°', '°']])
+const suspiciousEncodingPattern = /�|в°|Ã|Â|â|ð/
+
+function normalizeImportedText(value) {
+  let normalized = value
+  for (const [incorrect, correct] of mojibakeReplacements) {
+    normalized = normalized.replaceAll(incorrect, correct)
+  }
+  return normalized
+}
+
 const selections = {
   chest: ['0025', '0047', '0289', '0314', '0308', '0662', '0151', '0577'],
   back: ['0652', '0017', '0027', '0293', '0861', '0198', '0238', '0588'],
@@ -53,7 +64,7 @@ for (const record of selected) {
 
 const compact = selected.map((record) => ({
   id: record.id,
-  name: record.name,
+  name: normalizeImportedText(record.name),
   category: record.category,
   body_part: record.body_part,
   equipment: record.equipment,
@@ -70,10 +81,11 @@ const compact = selected.map((record) => ({
   attribution: record.attribution,
 }))
 
-await writeFile(
-  resolve(projectRoot, 'src', 'data', 'exercises.v1.json'),
-  `${JSON.stringify(compact, null, 2)}\n`,
-  'utf8',
-)
+const serialized = JSON.stringify(compact, null, 2)
+if (suspiciousEncodingPattern.test(serialized)) {
+  throw new Error('Generated V1 data contains suspicious encoding artifacts')
+}
+
+await writeFile(resolve(projectRoot, 'src', 'data', 'exercises.v1.json'), `${serialized}\n`, 'utf8')
 
 console.log(`Prepared ${compact.length} bilingual exercises and ${compact.length * 2} media files.`)

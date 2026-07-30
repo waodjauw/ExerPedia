@@ -35,11 +35,11 @@ onBeforeUnmount(() => {
 <template>
   <header class="site-header" :class="{ 'site-header--scrolled': scrolled || menuOpen }">
     <div class="site-header__inner container">
-      <RouterLink class="wordmark" to="/" aria-label="ExerPedia 首页"
+      <RouterLink class="wordmark" to="/" :aria-label="t('nav.brandHome')"
         ><strong>Exer</strong><span>Pedia</span></RouterLink
       >
 
-      <nav class="desktop-nav" aria-label="主导航">
+      <nav class="desktop-nav" :aria-label="t('nav.mainLabel')">
         <RouterLink to="/">{{ t('nav.home') }}</RouterLink>
         <RouterLink to="/explore">{{ t('nav.explore') }}</RouterLink>
       </nav>
@@ -60,7 +60,12 @@ onBeforeUnmount(() => {
     </div>
 
     <Transition name="menu">
-      <nav v-if="menuOpen" id="mobile-navigation" class="mobile-nav" aria-label="移动端导航">
+      <nav
+        v-if="menuOpen"
+        id="mobile-navigation"
+        class="mobile-nav"
+        :aria-label="t('nav.mobileLabel')"
+      >
         <RouterLink to="/">{{ t('nav.home') }}</RouterLink>
         <RouterLink to="/explore">{{ t('nav.explore') }}</RouterLink>
         <LanguageSwitch />

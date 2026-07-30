@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 
 const app = useAppStore()
 const { locale } = storeToRefs(app)
+const { t } = useI18n()
 </script>
 
 <template>
   <button
     class="language-switch"
     type="button"
-    :aria-label="locale === 'zh-CN' ? 'Switch to English' : '切换到中文'"
+    :aria-label="locale === 'zh-CN' ? t('nav.switchToEnglish') : t('nav.switchToChinese')"
     @click="app.toggleLocale"
   >
-    <span :class="{ active: locale === 'zh-CN' }">中</span>
+    <span :class="{ active: locale === 'zh-CN' }">ZH</span>
     <span class="language-switch__divider" aria-hidden="true"></span>
     <span :class="{ active: locale === 'en' }">EN</span>
   </button>
