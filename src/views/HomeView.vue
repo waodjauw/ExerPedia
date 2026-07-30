@@ -1,27 +1,39 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import BodyMap from '@/components/home/BodyMap.vue'
 import { useExploreStore } from '@/stores/explore'
+import { useExercisesStore } from '@/stores/exercises'
+import { useAppStore } from '@/stores/app'
 import { useReducedMotion } from '@/composables/useReducedMotion'
+import { formatNumber } from '@/utils/catalog'
 
 gsap.registerPlugin(ScrollTrigger)
 const { t, tm } = useI18n()
 const router = useRouter()
 const explore = useExploreStore()
+const exercises = useExercisesStore()
+const app = useAppStore()
+const { locale } = storeToRefs(app)
+const { meta } = storeToRefs(exercises)
 const reducedMotion = useReducedMotion()
 const root = ref<HTMLElement | null>(null)
 let context: gsap.Context | undefined
+const formattedTotal = computed(() =>
+  meta.value ? formatNumber(meta.value.total, locale.value) : '—',
+)
 
 function exploreBodyPart(part: string) {
   explore.setBodyPart(part)
-  router.push('/explore')
+  router.push({ path: '/explore', query: { body: part } })
 }
 
 onMounted(async () => {
+  void exercises.loadIndex().catch(() => undefined)
   await nextTick()
   if (!root.value || reducedMotion.value) return
   context = gsap.context(() => {
@@ -67,7 +79,7 @@ onBeforeUnmount(() => context?.revert())
       <div class="hero__grid container">
         <div class="hero__content">
           <p class="hero__eyebrow eyebrow">{{ t('home.eyebrow') }}</p>
-          <h1 class="hero__title" aria-label="Explore Every Move.">
+          <h1 class="hero__title" :aria-label="`${t('home.titleA')} ${t('home.titleB')}`">
             <span
               ><span class="hero__title-line">{{ t('home.titleA') }}</span></span
             >
@@ -82,6 +94,10 @@ onBeforeUnmount(() => context?.revert())
             <RouterLink class="button" to="/explore"
               >{{ t('common.start') }} <span aria-hidden="true">↗</span></RouterLink
             >
+            <div class="hero__library-count" aria-live="polite">
+              <strong>{{ formattedTotal }}</strong>
+              <span>{{ t('home.exerciseUnit') }}</span>
+            </div>
           </div>
         </div>
 
@@ -93,7 +109,9 @@ onBeforeUnmount(() => context?.revert())
             <div class="hero-visual__axis"></div>
           </div>
           <span class="hero-visual__meta hero-visual__meta--top">BODY / MOTION / INDEX</span>
-          <span class="hero-visual__meta hero-visual__meta--bottom">48 ESSENTIAL MOVEMENTS</span>
+          <span class="hero-visual__meta hero-visual__meta--bottom">{{
+            t('home.libraryMeta', { count: formattedTotal })
+          }}</span>
         </div>
       </div>
       <div class="hero__scroll container"><span></span>{{ t('home.scroll') }}</div>
@@ -130,7 +148,7 @@ onBeforeUnmount(() => context?.revert())
       <div class="closing-section__glow" aria-hidden="true"></div>
       <div class="container closing-section__inner" data-reveal>
         <p class="eyebrow">Explore Every Move.</p>
-        <h2>{{ t('home.closing') }}</h2>
+        <h2>{{ t('home.closing', { count: formattedTotal }) }}</h2>
         <RouterLink class="button" to="/explore"
           >{{ t('common.exploreExercises') }} <span aria-hidden="true">→</span></RouterLink
         >
@@ -204,7 +222,24 @@ onBeforeUnmount(() => context?.revert())
   line-height: 1.8;
 }
 .hero__actions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
   margin-top: 36px;
+}
+.hero__library-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.hero__library-count strong {
+  font-size: 38px;
+  font-weight: 300;
+  letter-spacing: -0.05em;
+}
+.hero__library-count span {
+  color: var(--color-text-faint);
+  font-size: 11px;
 }
 .hero-visual {
   position: relative;
@@ -433,6 +468,11 @@ onBeforeUnmount(() => context?.revert())
   }
   .hero__intro {
     max-width: 88%;
+  }
+  .hero__actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
   }
   .hero-visual {
     right: -49%;

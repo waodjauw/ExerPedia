@@ -1,50 +1,108 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import ExerciseMedia from '@/components/exercise/ExerciseMedia.vue'
+import ExerciseCard from '@/components/explore/ExerciseCard.vue'
 import { fieldLabel } from '@/data/field-labels'
 import { useAppStore } from '@/stores/app'
+import { useExploreStore } from '@/stores/explore'
 import { useExercisesStore } from '@/stores/exercises'
+import { getRelatedExercises } from '@/utils/catalog'
+import type { ExerciseDetail } from '@/types/exercise'
 
 const route = useRoute()
 const { t } = useI18n()
 const app = useAppStore()
 const { locale } = storeToRefs(app)
+const explore = useExploreStore()
 const exercises = useExercisesStore()
+const detail = ref<ExerciseDetail | null>(null)
+const state = ref<'loading' | 'success' | 'error' | 'missing'>('loading')
 
 const exercise = computed(() => exercises.byId(String(route.params.id)))
 const displayName = computed(() => (exercise.value ? exercises.name(exercise.value) : ''))
 const secondaryName = computed(() =>
   exercise.value ? exercises.secondaryName(exercise.value) : '',
 )
-const steps = computed(() => (exercise.value ? exercises.steps(exercise.value) : []))
+const steps = computed(() => (detail.value ? exercises.steps(detail.value) : []))
+const related = computed(() =>
+  exercise.value ? getRelatedExercises(exercise.value, exercises.all, locale.value) : [],
+)
+const backTo = computed(() => explore.returnLocation || '/explore')
+
+function updateDetailTitle() {
+  if (displayName.value) document.title = `ExerPedia — ${displayName.value}`
+}
+
+async function loadDetail(force = false) {
+  state.value = 'loading'
+  detail.value = null
+  try {
+    const loaded = await exercises.loadById(String(route.params.id), force)
+    if (!exercises.byId(String(route.params.id))) {
+      state.value = 'missing'
+      return
+    }
+    if (!loaded) throw new Error('Exercise detail is missing from its shard')
+    detail.value = loaded
+    state.value = 'success'
+    updateDetailTitle()
+  } catch {
+    state.value = exercises.byId(String(route.params.id)) ? 'error' : 'missing'
+  }
+}
+
+watch(
+  () => route.params.id,
+  () => void loadDetail(),
+  { immediate: true },
+)
+watch([displayName, locale], updateDetailTitle, { flush: 'post' })
 </script>
 
 <template>
-  <div v-if="exercise" class="detail-view">
+  <div v-if="state === 'loading'" class="detail-loading container" aria-live="polite">
+    <div class="detail-loading__media"></div>
+    <div class="detail-loading__copy">
+      <span></span><span></span><span></span><span></span>
+      <p>{{ t('detail.loading') }}</p>
+    </div>
+  </div>
+
+  <div v-else-if="state === 'error' && exercise" class="detail-error container" role="alert">
+    <div aria-hidden="true">!</div>
+    <h1>{{ displayName }}</h1>
+    <p>{{ t('detail.loadFailed') }}</p>
+    <button class="button button--ghost" type="button" @click="loadDetail(true)">
+      {{ t('explore.retry') }}
+    </button>
+    <RouterLink class="button" :to="backTo">{{ t('common.back') }}</RouterLink>
+  </div>
+
+  <div v-else-if="state === 'success' && exercise && detail" class="detail-view">
     <section class="detail-hero container">
-      <RouterLink class="back-link" to="/explore"
+      <RouterLink class="back-link" :to="backTo"
         ><span aria-hidden="true">←</span>{{ t('common.back') }}</RouterLink
       >
       <div class="detail-grid">
-        <ExerciseMedia :exercise="exercise" :name="displayName" />
+        <ExerciseMedia :exercise="exercise" :detail="detail" :name="displayName" />
 
         <div class="detail-summary">
           <div class="detail-summary__index">EXERCISE / {{ exercise.id }}</div>
           <h1>{{ displayName }}</h1>
           <p class="detail-summary__secondary">{{ secondaryName }}</p>
           <div class="detail-tags">
-            <span>{{ fieldLabel(exercise.body_part, locale) }}</span>
+            <span>{{ fieldLabel(exercise.bodyPart, locale) }}</span>
             <span>{{ fieldLabel(exercise.equipment, locale) }}</span>
-            <span>{{ fieldLabel(exercise.target, locale) }}</span>
+            <span>{{ fieldLabel(detail.target, locale) }}</span>
           </div>
 
           <dl class="detail-facts">
             <div>
               <dt>{{ t('detail.bodyPart') }}</dt>
-              <dd>{{ fieldLabel(exercise.body_part, locale) }}</dd>
+              <dd>{{ fieldLabel(exercise.bodyPart, locale) }}</dd>
             </div>
             <div>
               <dt>{{ t('detail.equipment') }}</dt>
@@ -52,18 +110,18 @@ const steps = computed(() => (exercise.value ? exercises.steps(exercise.value) :
             </div>
             <div>
               <dt>{{ t('detail.target') }}</dt>
-              <dd>{{ fieldLabel(exercise.target, locale) }}</dd>
+              <dd>{{ fieldLabel(detail.target, locale) }}</dd>
             </div>
             <div>
               <dt>{{ t('detail.muscleGroup') }}</dt>
-              <dd>{{ fieldLabel(exercise.muscle_group, locale) }}</dd>
+              <dd>{{ fieldLabel(detail.muscleGroup, locale) }}</dd>
             </div>
             <div class="detail-facts__wide">
               <dt>{{ t('detail.secondary') }}</dt>
               <dd>
                 {{
-                  exercise.secondary_muscles.length
-                    ? exercise.secondary_muscles.map((item) => fieldLabel(item, locale)).join(' · ')
+                  detail.secondaryMuscles.length
+                    ? detail.secondaryMuscles.map((item) => fieldLabel(item, locale)).join(' · ')
                     : '—'
                 }}
               </dd>
@@ -103,11 +161,32 @@ const steps = computed(() => (exercise.value ? exercises.steps(exercise.value) :
         >
       </div>
     </section>
+
+    <section
+      v-if="related.length"
+      class="related-section container"
+      aria-labelledby="related-title"
+    >
+      <div class="related-section__heading">
+        <p class="eyebrow">RELATED EXERCISES</p>
+        <h2 id="related-title">{{ t('detail.relatedExercises') }}</h2>
+        <span>{{ t('detail.relatedCount', { count: related.length }) }}</span>
+      </div>
+      <div class="related-grid">
+        <ExerciseCard
+          v-for="item in related"
+          :key="item.id"
+          :exercise="item"
+          compact
+          :preview="false"
+        />
+      </div>
+    </section>
   </div>
 
-  <div v-else class="missing-exercise">
+  <div v-else-if="state === 'missing'" class="missing-exercise">
     <div class="missing-exercise__code" aria-hidden="true">404</div>
-    <p class="eyebrow">EXERCISE NOT FOUND</p>
+    <p class="eyebrow">{{ t('detail.notFoundEyebrow') }}</p>
     <h1>{{ t('notFound.title') }}</h1>
     <p>{{ t('notFound.text') }}</p>
     <div>
@@ -118,6 +197,78 @@ const steps = computed(() => (exercise.value ? exercises.steps(exercise.value) :
 </template>
 
 <style scoped lang="scss">
+.detail-loading,
+.detail-error {
+  min-height: 90vh;
+  padding-top: 150px;
+}
+.detail-loading {
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  gap: clamp(40px, 7vw, 92px);
+  align-items: center;
+}
+.detail-loading__media {
+  min-height: 600px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.detail-loading__media,
+.detail-loading__copy span {
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0.025) 25%,
+    rgba(255, 255, 255, 0.07) 38%,
+    rgba(255, 255, 255, 0.025) 55%
+  );
+  background-size: 200% 100%;
+  animation: detail-shimmer 1.3s linear infinite;
+}
+.detail-loading__copy {
+  display: grid;
+  gap: 18px;
+}
+.detail-loading__copy span {
+  height: 22px;
+  border-radius: 6px;
+}
+.detail-loading__copy span:first-child {
+  width: 32%;
+}
+.detail-loading__copy span:nth-child(2) {
+  width: 88%;
+  height: 80px;
+}
+.detail-loading__copy span:nth-child(3) {
+  width: 60%;
+}
+.detail-loading__copy p {
+  color: var(--color-text-muted);
+}
+.detail-error {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+  text-align: center;
+}
+.detail-error > div {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+.detail-error h1 {
+  margin: 12px 0 0;
+  font-size: clamp(38px, 6vw, 68px);
+}
+.detail-error p {
+  max-width: 480px;
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+}
 .detail-view {
   padding: 128px 0 140px;
   background: linear-gradient(180deg, var(--color-bg-secondary), var(--color-bg) 52%);
@@ -305,6 +456,36 @@ const steps = computed(() => (exercise.value ? exercises.steps(exercise.value) :
   text-decoration: underline;
   text-underline-offset: 5px;
 }
+.related-section {
+  padding-top: 120px;
+}
+.related-section__heading {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+.related-section__heading .eyebrow {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+}
+.related-section__heading h2 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 52px);
+  letter-spacing: -0.045em;
+}
+.related-section__heading > span {
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+.related-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
 .missing-exercise {
   min-height: 90vh;
   display: grid;
@@ -338,8 +519,16 @@ const steps = computed(() => (exercise.value ? exercises.steps(exercise.value) :
   gap: 12px;
   margin-top: 24px;
 }
+@keyframes detail-shimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
 
 @media (max-width: 1000px) {
+  .detail-loading {
+    grid-template-columns: 1fr;
+  }
   .detail-grid {
     grid-template-columns: 1fr;
   }
@@ -352,8 +541,17 @@ const steps = computed(() => (exercise.value ? exercises.steps(exercise.value) :
   .steps-section__heading {
     position: static;
   }
+  .related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 767px) {
+  .detail-loading {
+    padding-top: 110px;
+  }
+  .detail-loading__media {
+    min-height: 430px;
+  }
   .detail-view {
     padding: 100px 0 90px;
   }
@@ -388,6 +586,13 @@ const steps = computed(() => (exercise.value ? exercises.steps(exercise.value) :
   .detail-notices {
     grid-template-columns: 1fr;
     padding-top: 48px;
+  }
+  .related-section {
+    padding-top: 90px;
+  }
+  .related-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
   .missing-exercise > div:last-child {
     flex-direction: column;

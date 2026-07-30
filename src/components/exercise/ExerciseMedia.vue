@@ -3,9 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAssetUrl } from '@/composables/useAssetUrl'
 import { useReducedMotion } from '@/composables/useReducedMotion'
-import type { ExerciseRecord } from '@/types/exercise'
+import type { ExerciseDetail, ExerciseIndexItem } from '@/types/exercise'
 
-const props = defineProps<{ exercise: ExerciseRecord; name: string }>()
+const props = defineProps<{ exercise: ExerciseIndexItem; detail: ExerciseDetail; name: string }>()
 const { t } = useI18n()
 const reducedMotion = useReducedMotion()
 const playing = ref(!reducedMotion.value)
@@ -13,7 +13,7 @@ const loaded = ref(false)
 const gifFailed = ref(false)
 
 const mediaSource = computed(() =>
-  useAssetUrl(playing.value && !gifFailed.value ? props.exercise.gif_url : props.exercise.image),
+  useAssetUrl(playing.value && !gifFailed.value ? props.detail.gif : props.exercise.image),
 )
 
 watch(
@@ -47,8 +47,8 @@ function onError() {
       :key="mediaSource"
       :src="mediaSource"
       :alt="t(playing ? 'detail.demonstration' : 'detail.thumbnail', { name })"
-      width="180"
-      height="180"
+      width="640"
+      height="640"
       @load="loaded = true"
       @error="onError"
     />
@@ -103,7 +103,6 @@ function onError() {
   object-fit: contain;
   mix-blend-mode: screen;
   filter: grayscale(1) contrast(1.08);
-  image-rendering: auto;
 }
 .exercise-media__skeleton {
   position: absolute;

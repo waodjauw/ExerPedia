@@ -1,13 +1,15 @@
 {
   "name": "exerpedia",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "prepare:data": "node scripts/prepare-data.mjs",
+    "validate:data": "node scripts/validate-generated-data.mjs",
+    "test": "node --test scripts/catalog.test.mjs",
     "type-check": "vue-tsc --noEmit",
-    "build": "pnpm run type-check && vite build",
+    "build": "pnpm run validate:data && pnpm run type-check && vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",

@@ -37,8 +37,11 @@ const regionColors: Record<string, number> = {
   back: 0x8ba4b5,
   shoulders: 0xc3d4de,
   'upper arms': 0x9db4c3,
+  'lower arms': 0xa8becb,
   waist: 0x91aab9,
   'upper legs': 0x9fb5c3,
+  'lower legs': 0xaabfca,
+  neck: 0xb9ccd5,
 }
 
 function material(color = 0x91a5b3, metalness = 0.08, roughness = 0.58) {
@@ -135,7 +138,13 @@ function addBody() {
     [0, 3.08, 0],
     [0.88, 1.12, 0.92],
   )
-  addMesh(new THREE.CylinderGeometry(0.23, 0.27, 0.5, 10), panel, [0, 2.52, 0])
+  addMesh(
+    new THREE.CylinderGeometry(0.23, 0.27, 0.5, 10),
+    material(regionColors.neck),
+    [0, 2.52, 0],
+    [1, 1, 1],
+    'neck',
+  )
   addMesh(new THREE.CylinderGeometry(0.86, 0.54, 1.62, 10, 3), base, [0, 1.67, 0], [1, 1, 0.58])
   addMesh(new THREE.SphereGeometry(0.6, 12, 8), panel, [0, 0.65, 0], [1, 0.72, 0.66])
 
@@ -194,7 +203,8 @@ function addBody() {
       new THREE.Vector3(side * 1.29, -0.24, 0.08),
       0.2,
       0.14,
-      base,
+      material(regionColors['lower arms']),
+      'lower arms',
     )
     addMesh(
       new THREE.SphereGeometry(0.18, 10, 7),
@@ -222,7 +232,8 @@ function addBody() {
       new THREE.Vector3(side * 0.57, -2.72, 0.07),
       0.28,
       0.2,
-      base,
+      material(regionColors['lower legs']),
+      'lower legs',
     )
     const foot = addMesh(new THREE.BoxGeometry(0.43, 0.23, 0.82, 2, 1, 2), panel, [
       side * 0.57,

@@ -1,44 +1,74 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { fieldLabel } from '@/data/field-labels'
 import { useAssetUrl } from '@/composables/useAssetUrl'
+import { useReducedMotion } from '@/composables/useReducedMotion'
 import { useAppStore } from '@/stores/app'
-import { useExercisesStore } from '@/stores/exercises'
-import type { ExerciseRecord } from '@/types/exercise'
+import { localizedName } from '@/utils/catalog'
+import type { ExerciseIndexItem } from '@/types/exercise'
 
-const props = defineProps<{ exercise: ExerciseRecord }>()
+const props = withDefaults(
+  defineProps<{ exercise: ExerciseIndexItem; compact?: boolean; preview?: boolean }>(),
+  { compact: false, preview: true },
+)
 const emit = defineEmits<{ open: [] }>()
 const { t } = useI18n()
 const app = useAppStore()
 const { locale } = storeToRefs(app)
-const exercises = useExercisesStore()
+const reducedMotion = useReducedMotion()
 const canPreview = useMediaQuery('(hover: hover) and (pointer: fine) and (min-width: 1200px)')
 const previewing = ref(false)
+const previewFailed = ref(false)
 const imageFailed = ref(false)
+let previewTimer: ReturnType<typeof setTimeout> | undefined
 
-const displayName = computed(() => exercises.name(props.exercise))
-const secondaryName = computed(() => exercises.secondaryName(props.exercise))
+const displayName = computed(() => localizedName(props.exercise, locale.value))
+const secondaryName = computed(() => {
+  const secondary = locale.value === 'zh-CN' ? props.exercise.name.en : props.exercise.name.zh
+  return secondary === displayName.value ? '' : secondary
+})
 const source = computed(() =>
-  useAssetUrl(previewing.value ? props.exercise.gif_url : props.exercise.image),
+  useAssetUrl(previewing.value && !previewFailed.value ? props.exercise.gif : props.exercise.image),
 )
 
 function beginPreview() {
-  if (canPreview.value) previewing.value = true
+  if (!props.preview || !canPreview.value || reducedMotion.value || previewFailed.value) return
+  clearTimeout(previewTimer)
+  previewTimer = setTimeout(() => {
+    previewing.value = true
+  }, 120)
 }
+
+function endPreview() {
+  clearTimeout(previewTimer)
+  previewing.value = false
+}
+
+function onMediaError() {
+  if (previewing.value) {
+    previewFailed.value = true
+    previewing.value = false
+  } else {
+    imageFailed.value = true
+  }
+}
+
+onBeforeUnmount(() => clearTimeout(previewTimer))
 </script>
 
 <template>
   <RouterLink
     class="exercise-card"
+    :class="{ 'exercise-card--compact': compact }"
     :to="`/exercise/${exercise.id}`"
-    :aria-label="`${t('explore.view')}：${displayName}`"
+    :aria-label="`${t('explore.view')}: ${displayName}`"
     @mouseenter="beginPreview"
-    @mouseleave="previewing = false"
+    @mouseleave="endPreview"
     @focus="beginPreview"
-    @blur="previewing = false"
+    @blur="endPreview"
     @click="emit('open')"
   >
     <div class="exercise-card__media">
@@ -46,24 +76,28 @@ function beginPreview() {
         v-if="!imageFailed"
         :key="source"
         :src="source"
-        :alt="t(previewing ? 'detail.demonstration' : 'detail.thumbnail', { name: displayName })"
+        alt=""
         loading="lazy"
-        width="180"
-        height="180"
-        @error="imageFailed = true"
+        decoding="async"
+        width="640"
+        height="640"
+        @error="onMediaError"
       />
-      <div v-else class="exercise-card__fallback" aria-hidden="true">{{ exercise.id }}</div>
+      <div v-else class="exercise-card__fallback" role="img" :aria-label="t('explore.imageFailed')">
+        <span aria-hidden="true">XP</span>
+        <small>{{ t('explore.imageFailed') }}</small>
+      </div>
       <span v-if="previewing" class="exercise-card__preview">GIF PREVIEW</span>
-      <span class="exercise-card__id">NO. {{ exercise.id }}</span>
+      <span v-if="!compact" class="exercise-card__id">NO. {{ exercise.id }}</span>
     </div>
     <div class="exercise-card__content">
       <div class="exercise-card__labels">
-        <span>{{ fieldLabel(exercise.body_part, locale) }}</span>
+        <span>{{ fieldLabel(exercise.bodyPart, locale) }}</span>
         <i aria-hidden="true"></i>
         <span>{{ fieldLabel(exercise.equipment, locale) }}</span>
       </div>
-      <h2>{{ displayName }}</h2>
-      <p>{{ secondaryName }}</p>
+      <h2 :title="displayName">{{ displayName }}</h2>
+      <p v-if="secondaryName">{{ secondaryName }}</p>
       <span class="exercise-card__arrow" aria-hidden="true">↗</span>
     </div>
   </RouterLink>
@@ -75,7 +109,7 @@ function beginPreview() {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: 18px;
   background: var(--color-surface);
   transition:
     transform var(--motion-base) var(--ease-out),
@@ -100,8 +134,8 @@ function beginPreview() {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 48%, #292b2f 0, #111215 56%, #0b0c0e 100%);
   border-bottom: 1px solid var(--color-border);
+  background: radial-gradient(circle at 50% 48%, #292b2f 0, #111215 56%, #0b0c0e 100%);
 }
 .exercise-card__media::after {
   content: '';
@@ -129,10 +163,17 @@ function beginPreview() {
   transform: scale(1.035);
 }
 .exercise-card__fallback {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
   color: var(--color-text-faint);
-  font-size: 54px;
+}
+.exercise-card__fallback span {
+  font-size: 40px;
   font-weight: 200;
-  letter-spacing: -0.04em;
+}
+.exercise-card__fallback small {
+  font-size: 10px;
 }
 .exercise-card__id,
 .exercise-card__preview {
@@ -156,31 +197,43 @@ function beginPreview() {
 }
 .exercise-card__content {
   position: relative;
-  min-height: 180px;
+  min-height: 172px;
   padding: 24px;
 }
 .exercise-card__labels {
   display: flex;
   align-items: center;
   gap: 9px;
+  min-width: 0;
   color: var(--color-text-faint);
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+.exercise-card__labels span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .exercise-card__labels i {
   width: 3px;
   height: 3px;
+  flex: 0 0 auto;
   border-radius: 50%;
   background: var(--color-text-faint);
 }
 h2 {
-  margin: 24px 40px 8px 0;
-  font-size: 21px;
+  display: -webkit-box;
+  min-height: 2.5em;
+  margin: 22px 38px 8px 0;
+  overflow: hidden;
+  font-size: 20px;
   font-weight: 520;
   line-height: 1.25;
   letter-spacing: -0.025em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 p {
   margin: 0;
@@ -194,7 +247,7 @@ p {
 .exercise-card__arrow {
   position: absolute;
   right: 24px;
-  top: 70px;
+  top: 66px;
   color: var(--color-text-faint);
   font-size: 20px;
   transition:
@@ -205,17 +258,45 @@ p {
   color: var(--color-text);
   transform: translate(2px, -2px);
 }
+.exercise-card--compact .exercise-card__media {
+  aspect-ratio: 1.7;
+}
+.exercise-card--compact .exercise-card__content {
+  min-height: 126px;
+  padding: 18px;
+}
+.exercise-card--compact h2 {
+  min-height: 2.5em;
+  margin: 15px 28px 0 0;
+  font-size: 16px;
+}
+.exercise-card--compact p {
+  display: none;
+}
+.exercise-card--compact .exercise-card__arrow {
+  top: 52px;
+  right: 18px;
+}
 @media (max-width: 767px) {
   .exercise-card__content {
-    min-height: 164px;
+    min-height: 158px;
     padding: 21px;
   }
   h2 {
-    font-size: 20px;
+    font-size: 19px;
   }
   .exercise-card__media img {
     width: 70%;
     height: 70%;
+  }
+  .exercise-card--compact {
+    display: grid;
+    grid-template-columns: 128px 1fr;
+  }
+  .exercise-card--compact .exercise-card__media {
+    aspect-ratio: auto;
+    border-right: 1px solid var(--color-border);
+    border-bottom: 0;
   }
 }
 </style>

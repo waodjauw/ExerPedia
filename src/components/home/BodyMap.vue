@@ -10,7 +10,17 @@ const { t } = useI18n()
 const active = ref<string | null>(null)
 const BodyModel3D = defineAsyncComponent(() => import('./BodyModel3D.vue'))
 
-const parts = ['shoulders', 'chest', 'upper arms', 'waist', 'back', 'upper legs']
+const parts = [
+  'shoulders',
+  'back',
+  'chest',
+  'upper arms',
+  'lower arms',
+  'waist',
+  'upper legs',
+  'lower legs',
+  'neck',
+]
 
 function selectPart(key: string) {
   emit('select', key)
@@ -52,6 +62,11 @@ function selectPart(key: string) {
       >
         <span>0{{ index + 1 }}</span>
         {{ fieldLabel(part, app.locale) }}
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 6l4 4-4 4" /></svg>
+      </button>
+      <button class="body-part-list__cardio" type="button" @click="selectPart('cardio')">
+        <span>10</span>
+        {{ t('home.cardio') }}
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 6l4 4-4 4" /></svg>
       </button>
     </div>
@@ -211,6 +226,17 @@ function selectPart(key: string) {
   padding-left: 13px;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.035), transparent);
   color: var(--color-text);
+}
+.body-part-list .body-part-list__cardio {
+  margin-top: 20px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-glass);
+}
+.body-part-list .body-part-list__cardio:hover,
+.body-part-list .body-part-list__cardio:focus-visible {
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 
 @media (max-width: 900px) {

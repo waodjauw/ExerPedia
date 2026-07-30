@@ -1,27 +1,11 @@
+import taxonomy from '@/data/taxonomy.json'
 import type { Locale } from '@/types/exercise'
 
-export const bodyParts = [
-  'chest',
-  'back',
-  'shoulders',
-  'upper arms',
-  'waist',
-  'upper legs',
-] as const
+export const bodyParts = taxonomy.bodyOrder
+export const bodyPartSet = new Set(bodyParts)
+export const equipmentLabels = taxonomy.equipmentZh
 
-const zh: Record<string, string> = {
-  chest: '胸部',
-  back: '背部',
-  shoulders: '肩部',
-  'upper arms': '手臂',
-  waist: '腰腹',
-  'upper legs': '腿部',
-  barbell: '杠铃',
-  dumbbell: '哑铃',
-  cable: '绳索',
-  'body weight': '自重',
-  'leverage machine': '固定器械',
-  'sled machine': '腿举机',
+const muscleZh: Record<string, string> = {
   pectorals: '胸大肌',
   lats: '背阔肌',
   'upper back': '上背部',
@@ -44,5 +28,10 @@ export function titleCase(value: string) {
 }
 
 export function fieldLabel(value: string, locale: Locale) {
-  return locale === 'zh-CN' ? (zh[value] ?? value) : titleCase(value)
+  if (locale === 'en') return titleCase(value)
+  const translated =
+    taxonomy.bodyZh[value as keyof typeof taxonomy.bodyZh] ??
+    taxonomy.equipmentZh[value as keyof typeof taxonomy.equipmentZh] ??
+    muscleZh[value]
+  return translated ?? value
 }
