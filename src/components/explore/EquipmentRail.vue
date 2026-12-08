@@ -15,7 +15,11 @@ const track = ref<HTMLElement | null>(null)
 const optionButtons = ref<HTMLButtonElement[]>([])
 const canScrollLeft = ref(false)
 const canScrollRight = ref(false)
+// 鼠标按下后移动超过这个距离才算拖拽，否则当作普通点击
+const DRAG_THRESHOLD = 6
+let activePointer: number | null = null
 let dragging = false
+let suppressClick = false
 let pointerStart = 0
 let scrollStart = 0
 let resizeObserver: ResizeObserver | undefined
@@ -40,25 +44,52 @@ function scrollSegment(direction: number) {
 function onWheel(event: WheelEvent) {
   const element = track.value
   if (!element || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+  // 已经滚到头就不拦截，让页面照常上下滚动
+  const atStart = element.scrollLeft <= 0
+  const atEnd = element.scrollLeft + element.clientWidth >= element.scrollWidth - 1
+  if ((event.deltaY < 0 && atStart) || (event.deltaY > 0 && atEnd)) return
   event.preventDefault()
   element.scrollLeft += event.deltaY
 }
 
 function onPointerDown(event: PointerEvent) {
-  if (event.pointerType === 'mouse' && event.button !== 0) return
-  dragging = true
+  suppressClick = false
+  // 只给鼠标做拖拽滚动；触屏 / 触控笔用浏览器原生的横向滑动
+  if (event.pointerType !== 'mouse' || event.button !== 0) return
+  activePointer = event.pointerId
+  dragging = false
   pointerStart = event.clientX
   scrollStart = track.value?.scrollLeft ?? 0
-  track.value?.setPointerCapture(event.pointerId)
 }
 
 function onPointerMove(event: PointerEvent) {
-  if (!dragging || !track.value) return
-  track.value.scrollLeft = scrollStart - (event.clientX - pointerStart)
+  if (event.pointerId !== activePointer || !track.value) return
+  const delta = event.clientX - pointerStart
+  if (!dragging) {
+    if (Math.abs(delta) < DRAG_THRESHOLD) return
+    dragging = true
+    // 确认是拖拽之后再捕获指针。之前一按下就捕获，浏览器会把随后的 click 派发给轨道本身，
+    // 按钮收不到点击——电脑端器械按钮「点了没反应」就是这个原因
+    track.value.setPointerCapture(event.pointerId)
+  }
+  track.value.scrollLeft = scrollStart - delta
 }
 
-function onPointerUp() {
+function onPointerUp(event: PointerEvent) {
+  if (event.pointerId !== activePointer) return
+  // 刚拖完松手时浏览器还会补发一次 click，别让它误选中某个器械
+  suppressClick = dragging && event.type === 'pointerup'
+  // click 紧跟在 pointerup 之后同步派发；万一没来，也别让这个标记拖到下一次键盘 / 点击操作
+  if (suppressClick) setTimeout(() => (suppressClick = false), 0)
+  activePointer = null
   dragging = false
+}
+
+function onClickCapture(event: MouseEvent) {
+  if (!suppressClick) return
+  suppressClick = false
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -86,8 +117,13 @@ watch(
   },
 )
 
+// 器械列表是异步加载的：组件先以空列表挂载，按钮渲染进来时轨道本身尺寸不变，ResizeObserver 不会触发，
+// 「→」箭头会一直停在禁用状态。列表或语言（标签宽度）变化后重新算一次两端能否滚动
+watch([() => props.options, locale], updateEdges, { flush: 'post' })
+
 onMounted(() => {
   updateEdges()
+  void document.fonts?.ready.then(updateEdges)
   if (track.value) {
     resizeObserver = new ResizeObserver(updateEdges)
     resizeObserver.observe(track.value)
@@ -118,6 +154,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
+      @click.capture="onClickCapture"
       @keydown="onKeydown"
     >
       <button
